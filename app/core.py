@@ -26,13 +26,14 @@ class SearchResult:
     end: float
     text: str
     score: float
+    match_percent: int
 
 
 def chunk_transcript(
     segments: Iterable[TranscriptSegment],
     *,
-    target_seconds: float = 45.0,
-    overlap_seconds: float = 5.0,
+    target_seconds: float = 15.0,
+    overlap_seconds: float = 3.0,
 ) -> list[TranscriptChunk]:
     if target_seconds <= overlap_seconds:
         raise ValueError("target_seconds must be greater than overlap_seconds")
@@ -105,8 +106,9 @@ def search_chunks(
     chunks: Sequence[TranscriptChunk],
     *,
     limit: int = 3,
+    min_percent: int = 30,
 ) -> list[SearchResult]:
-    """Return the highest-scoring chunks using cosine similarity."""
+    """Return top matching chunks with a normalized 0-100% relevance score."""
     if len(chunks) != chunk_embeddings.shape[0]:
         raise ValueError("chunk_embeddings must match the number of chunks")
     if limit < 1:
@@ -117,13 +119,26 @@ def search_chunks(
     scores = indexed @ query
     ranked = np.argsort(-scores, kind="stable")[:limit]
 
-    return [
-        SearchResult(
-            start=chunks[index].start,
-            end=chunks[index].end,
-            text=chunks[index].text,
-            score=float(scores[index]),
-        )
-        for index in ranked
-    ]
+    results: list[SearchResult] = []
+    for index in ranked:
+        raw_score = float(scores[index])
+        # multilingual-e5-small cosine scores cluster between ~0.65 and ~0.90;
+        # rescaling this band maps relevance onto an intuitive 0% - 100% scale.
+        scaled = (raw_score - 0.65) / (0.90 - 0.65) * 100.0
+        pct = int(round(max(0.0, min(100.0, scaled))))
 
+        # Keep at least the top #1 match, but filter out weak 2nd/3rd results below 30%
+        if pct < min_percent and len(results) > 0:
+            continue
+
+        results.append(
+            SearchResult(
+                start=chunks[index].start,
+                end=chunks[index].end,
+                text=chunks[index].text,
+                score=raw_score,
+                match_percent=pct,
+            )
+        )
+
+    return results

@@ -31,6 +31,7 @@ async function uploadLecture() {
   uploadButton.disabled = true;
   uploadPanel.classList.add("hidden");
   processingPanel.classList.remove("hidden");
+  processingStatus.classList.remove("error");
   processingStatus.textContent = "Uploading...";
 
   const formData = new FormData();
@@ -45,6 +46,7 @@ async function uploadLecture() {
 
     const data = await response.json();
     lectureId = data.id;
+    localStorage.setItem("activeLectureId", lectureId);
     pollStatus();
   } catch (error) {
     showFatalError(error);
@@ -73,6 +75,7 @@ async function pollStatus() {
 }
 
 function showLecture(data) {
+  uploadPanel.classList.add("hidden");
   processingPanel.classList.add("hidden");
   workspace.classList.remove("hidden");
   transcriptPanel.classList.remove("hidden");
@@ -85,8 +88,9 @@ function showLecture(data) {
 async function searchLecture(event) {
   event.preventDefault();
   const query = questionInput.value.trim();
-  if (!query) return;
+  if (!query || !lectureId) return;
 
+  searchStatus.classList.remove("error");
   searchStatus.textContent = "Searching the lecture…";
   resultsElement.replaceChildren();
 
@@ -107,14 +111,16 @@ async function searchLecture(event) {
 
 function renderResults(results) {
   searchStatus.classList.remove("error");
-  searchStatus.textContent = `${results.length} relevant moments`;
+  searchStatus.textContent = `${results.length} relevant moment${results.length === 1 ? "" : "s"}`;
 
   results.forEach((result, index) => {
     const button = document.createElement("button");
     button.className = "result";
     button.type = "button";
+    const pctLabel =
+      typeof result.match_percent === "number" ? ` · ${result.match_percent}% match` : "";
     button.innerHTML = `
-      <span class="result-time">${index + 1} · ${formatTime(result.start)}–${formatTime(result.end)}</span>
+      <span class="result-time">${index + 1} · ${formatTime(result.start)}–${formatTime(result.end)}${pctLabel}</span>
       <span class="result-text">${escapeHtml(result.text)}</span>
     `;
     button.addEventListener("click", () => jumpTo(result.start));
@@ -176,9 +182,10 @@ function showFatalError(error) {
   processingStatus.classList.add("error");
 }
 
-function resetApp() {
+async function resetApp() {
   window.clearTimeout(pollTimer);
   lectureId = null;
+  localStorage.removeItem("activeLectureId");
   fileInput.value = "";
   uploadButton.disabled = true;
   uploadPanel.classList.remove("hidden");
@@ -190,5 +197,77 @@ function resetApp() {
   resultsElement.replaceChildren();
   searchStatus.textContent = "";
   questionInput.value = "";
+  await renderSavedLecturesInUploadPanel();
 }
 
+async function renderSavedLecturesInUploadPanel() {
+  try {
+    const res = await fetch("/api/lectures");
+    if (!res.ok) return;
+    const data = await res.json();
+    const readyLectures = (data.lectures || []).filter((l) => l.status === "ready");
+
+    let box = document.querySelector("#savedLecturesBox");
+    if (!readyLectures.length) {
+      if (box) box.remove();
+      return;
+    }
+
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "savedLecturesBox";
+      box.style.marginTop = "1.25rem";
+      uploadPanel.appendChild(box);
+    }
+
+    box.innerHTML = `<p style="margin-bottom:0.5rem;font-weight:600;">Or open an already indexed lecture:</p>`;
+    readyLectures.forEach((lec) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "result";
+      btn.style.marginBottom = "0.4rem";
+      btn.textContent = `▶ ${lec.filename}`;
+      btn.addEventListener("click", () => {
+        lectureId = lec.id;
+        localStorage.setItem("activeLectureId", lectureId);
+        uploadPanel.classList.add("hidden");
+        processingPanel.classList.remove("hidden");
+        processingStatus.textContent = "Loading saved lecture...";
+        pollStatus();
+      });
+      box.appendChild(btn);
+    });
+  } catch (err) {
+    console.error("Failed to list saved lectures:", err);
+  }
+}
+
+async function initApp() {
+  try {
+    const res = await fetch("/api/lectures");
+    if (!res.ok) return;
+    const data = await res.json();
+    const lectures = data.lectures || [];
+    if (!lectures.length) return;
+
+    const rememberedId = localStorage.getItem("activeLectureId");
+    const target =
+      lectures.find((l) => l.id === rememberedId) ||
+      lectures.find((l) => l.status === "ready");
+
+    if (target) {
+      lectureId = target.id;
+      localStorage.setItem("activeLectureId", lectureId);
+      uploadPanel.classList.add("hidden");
+      processingPanel.classList.remove("hidden");
+      processingStatus.textContent = "Restoring saved lecture...";
+      pollStatus();
+    } else {
+      await renderSavedLecturesInUploadPanel();
+    }
+  } catch (err) {
+    console.error("Startup restore failed:", err);
+  }
+}
+
+initApp();
