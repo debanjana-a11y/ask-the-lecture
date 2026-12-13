@@ -37,8 +37,7 @@ The first run downloads the Whisper and embedding models.
 <img width="1635" height="877" alt="image" src="https://github.com/user-attachments/assets/dea08260-bf17-4f64-8003-79927a092392" />
 
 ### 3. Click to the results and find the exact moment
-Check this in YT: 
-https://youtu.be/GHyZpwhN79s
+[Check the demo video out](https://youtu.be/7vC1bo1W6Ek)
 
 ## The Generated metadata
 ```
