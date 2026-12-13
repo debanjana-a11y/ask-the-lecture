@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ask the Lecture</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main>
+      <header class="hero">
+        <p class="eyebrow">Lecture companion</p>
+        <h1>Ask the lecture.<br><span>Find the moment.</span></h1>
+        <p class="intro">
+          Upload a recording, ask in Bengali or English, and jump straight to
+          the three most relevant moments.
+        </p>
+      </header>
+
+      <section class="panel upload-panel" id="uploadPanel">
+        <label class="file-picker" for="lectureFile">
+          <span class="file-icon" aria-hidden="true">▶</span>
+          <span>
+            <strong>Choose a lecture video</strong>
+            <small>MP4, MOV, MKV, WEBM, or audio</small>
+          </span>
+        </label>
+        <input id="lectureFile" type="file" accept="video/*,audio/*">
+        <button id="uploadButton" type="button" disabled>Index lecture</button>
+      </section>
+
+      <section class="panel processing hidden" id="processingPanel" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <strong id="processingTitle">Preparing your lecture</strong>
+          <p id="processingStatus">Uploading…</p>
+        </div>
+      </section>
+
+      <section class="workspace hidden" id="workspace">
+        <div class="video-column">
+          <video id="lectureVideo" controls preload="metadata"></video>
+          <div class="video-caption">
+            <span id="lectureName"></span>
+            <button id="newLecture" type="button">New lecture</button>
+          </div>
+        </div>
+
+        <div class="search-column">
+          <form id="searchForm">
+            <label for="question">What do you want to revisit?</label>
+            <div class="search-row">
+              <input
+                id="question"
+                name="question"
+                type="search"
+                placeholder="e.g. নিউটনের সূত্র কী?"
+                autocomplete="off"
+                required
+              >
+              <button type="submit">Search</button>
+            </div>
+          </form>
+
+          <div id="searchStatus" class="search-status" aria-live="polite"></div>
+          <div id="results" class="results"></div>
+        </div>
+      </section>
+
+      <section class="panel transcript-panel hidden" id="transcriptPanel">
+        <details>
+          <summary>View timestamped transcript</summary>
+          <div id="transcript" class="transcript"></div>
+        </details>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>
+
