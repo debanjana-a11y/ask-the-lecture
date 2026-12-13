@@ -109,6 +109,7 @@ def _transcribe(job: LectureJob) -> None:
         _update_job(job, status="processing", progress="Transcribing lecture")
         segments, _ = models.whisper().transcribe(
             str(job.video_path),
+            task="translate",
             word_timestamps=False,
             vad_filter=True,
         )
